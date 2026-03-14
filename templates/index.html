@@ -1,0 +1,364 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Qwen3.5 Plays Snake</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --bg: #f4efe6;
+        --panel: rgba(255, 255, 255, 0.78);
+        --ink: #1f2937;
+        --muted: #5b6472;
+        --accent: #c2410c;
+        --accent-2: #1d4ed8;
+        --border: rgba(31, 41, 55, 0.12);
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        font-family: "Avenir Next", "Segoe UI", sans-serif;
+        background:
+          radial-gradient(circle at top, rgba(194, 65, 12, 0.15), transparent 30%),
+          linear-gradient(160deg, #efe6d6 0%, #f7f3eb 45%, #e8efe9 100%);
+        color: var(--ink);
+      }
+
+      main {
+        width: min(960px, calc(100% - 32px));
+        margin: 32px auto;
+        display: grid;
+        grid-template-columns: minmax(320px, 520px) minmax(240px, 1fr);
+        gap: 24px;
+        align-items: start;
+      }
+
+      .panel {
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 28px;
+        backdrop-filter: blur(16px);
+        box-shadow: 0 18px 48px rgba(31, 41, 55, 0.12);
+      }
+
+      .board-panel {
+        padding: 18px;
+      }
+
+      .board-stack {
+        display: grid;
+        gap: 18px;
+      }
+
+      .board-panel img {
+        display: block;
+        width: 100%;
+        border-radius: 20px;
+        border: 1px solid rgba(31, 41, 55, 0.1);
+      }
+
+      .side-panel {
+        padding: 24px;
+      }
+
+      h1 {
+        margin: 0 0 10px;
+        font-size: clamp(1.8rem, 4vw, 2.8rem);
+        line-height: 1;
+      }
+
+      p {
+        margin: 0 0 16px;
+        color: var(--muted);
+        line-height: 1.5;
+      }
+
+      .stats {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+        margin: 20px 0 24px;
+      }
+
+      .stat {
+        padding: 14px;
+        border-radius: 18px;
+        background: rgba(255, 255, 255, 0.7);
+        border: 1px solid var(--border);
+      }
+
+      .label {
+        display: block;
+        font-size: 0.8rem;
+        color: var(--muted);
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+      }
+
+      .value {
+        display: block;
+        margin-top: 6px;
+        font-size: 1.4rem;
+        font-weight: 700;
+      }
+
+      .controls {
+        display: grid;
+        grid-template-columns: repeat(3, 72px);
+        gap: 10px;
+        justify-content: center;
+        margin: 14px 0 20px;
+      }
+
+      .control,
+      .reset {
+        border: 0;
+        cursor: pointer;
+        transition: transform 120ms ease, box-shadow 120ms ease, background 120ms ease;
+      }
+
+      .control {
+        height: 72px;
+        border-radius: 20px;
+        font-size: 1.8rem;
+        background: linear-gradient(180deg, #fff7ed 0%, #fed7aa 100%);
+        color: #9a3412;
+        box-shadow: 0 8px 20px rgba(194, 65, 12, 0.16);
+      }
+
+      .control:hover,
+      .reset:hover {
+        transform: translateY(-1px);
+      }
+
+      .control:active,
+      .reset:active {
+        transform: translateY(1px);
+      }
+
+      .spacer {
+        visibility: hidden;
+      }
+
+      .reset {
+        width: 100%;
+        padding: 14px 18px;
+        border-radius: 16px;
+        background: linear-gradient(180deg, #dbeafe 0%, #93c5fd 100%);
+        color: #1e3a8a;
+        font-size: 1rem;
+        font-weight: 700;
+        box-shadow: 0 10px 24px rgba(29, 78, 216, 0.15);
+      }
+
+      .status-box {
+        margin-top: 18px;
+        padding: 14px;
+        border-radius: 18px;
+        background: rgba(31, 41, 55, 0.92);
+        color: #f9fafb;
+      }
+
+      .event-log-wrap {
+        padding: 18px;
+      }
+
+      .event-log {
+        width: 100%;
+        height: 320px;
+        resize: none;
+        padding: 14px;
+        border: 1px solid rgba(31, 41, 55, 0.14);
+        border-radius: 18px;
+        background: rgba(255, 255, 255, 0.72);
+        color: var(--ink);
+        font-family: "SFMono-Regular", Menlo, monospace;
+        font-size: 0.92rem;
+        line-height: 1.5;
+      }
+
+      code {
+        font-family: "SFMono-Regular", Menlo, monospace;
+        font-size: 0.94rem;
+      }
+
+      @media (max-width: 820px) {
+        main {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="board-stack">
+        <section class="panel board-panel">
+          <img id="board" src="/api/screen.jpg?ts=0" alt="Snake board">
+        </section>
+
+        <section class="panel event-log-wrap">
+          <p style="margin-bottom: 8px;"><strong>Event log</strong></p>
+          <textarea id="event-log" class="event-log" readonly>{{ state.event_log | join('\n') }}</textarea>
+        </section>
+      </div>
+
+      <section class="panel side-panel">
+        <h1>Qwen3.5 Plays Snake</h1>
+        <p>
+          Time advances only when a direction is submitted. The browser controls and API both
+          operate the same turn-based game state.
+        </p>
+
+        <div class="stats">
+          <div class="stat">
+            <span class="label">Score</span>
+            <span id="score" class="value">{{ state.score }}</span>
+          </div>
+          <div class="stat">
+            <span class="label">Moves</span>
+            <span id="moves" class="value">{{ state.moves }}</span>
+          </div>
+          <div class="stat">
+            <span class="label">Direction</span>
+            <span id="direction" class="value">{{ state.direction }}</span>
+          </div>
+          <div class="stat">
+            <span class="label">Status</span>
+            <span id="status" class="value">{{ state.status }}</span>
+          </div>
+        </div>
+
+        <div class="controls">
+          <span class="spacer"></span>
+          <button class="control" data-direction="up" aria-label="Up">↑</button>
+          <span class="spacer"></span>
+          <button class="control" data-direction="left" aria-label="Left">←</button>
+          <button class="control" data-direction="down" aria-label="Down">↓</button>
+          <button class="control" data-direction="right" aria-label="Right">→</button>
+        </div>
+
+        <button id="reset" class="reset" type="button">Reset Game</button>
+
+        <div class="status-box">
+          <div><strong>Last event:</strong> <span id="last-event">{{ state.last_event }}</span></div>
+          <div style="margin-top: 12px;"><strong>API:</strong> <code>GET /api/screen.jpg</code></div>
+          <div style="margin-top: 6px;"><code>POST /api/move {"direction":"up"}</code></div>
+          <div style="margin-top: 6px;"><code>POST /api/frame.jpg {"direction":"left"}</code></div>
+        </div>
+      </section>
+    </main>
+
+    <script>
+      const board = document.getElementById("board");
+      const score = document.getElementById("score");
+      const moves = document.getElementById("moves");
+      const direction = document.getElementById("direction");
+      const status = document.getElementById("status");
+      const lastEvent = document.getElementById("last-event");
+      const eventLog = document.getElementById("event-log");
+      let currentState = {{ state | tojson }};
+      let pollInFlight = false;
+
+      function refreshBoard() {
+        board.src = `/api/screen.jpg?ts=${Date.now()}`;
+      }
+
+      function refreshEventLog(entries) {
+        eventLog.value = entries.join("\n");
+        eventLog.scrollTop = eventLog.scrollHeight;
+      }
+
+      function updateState(state) {
+        score.textContent = state.score;
+        moves.textContent = state.moves;
+        direction.textContent = state.direction;
+        status.textContent = state.status;
+        lastEvent.textContent = state.last_event;
+        refreshEventLog(state.event_log || []);
+        refreshBoard();
+        currentState = state;
+      }
+
+      async function sendMove(nextDirection) {
+        const response = await fetch("/api/move", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ direction: nextDirection })
+        });
+
+        const payload = await response.json();
+        if (!response.ok) {
+          window.alert(payload.error || "Move failed.");
+          return;
+        }
+
+        updateState(payload);
+      }
+
+      document.querySelectorAll(".control").forEach((button) => {
+        button.addEventListener("click", () => sendMove(button.dataset.direction));
+      });
+
+      document.getElementById("reset").addEventListener("click", async () => {
+        const response = await fetch("/api/reset", { method: "POST" });
+        const payload = await response.json();
+        updateState(payload);
+      });
+
+      window.addEventListener("keydown", (event) => {
+        const keyMap = {
+          ArrowUp: "up",
+          ArrowDown: "down",
+          ArrowLeft: "left",
+          ArrowRight: "right"
+        };
+
+        const nextDirection = keyMap[event.key];
+        if (!nextDirection) {
+          return;
+        }
+
+        event.preventDefault();
+        sendMove(nextDirection);
+      });
+
+      async function syncState() {
+        if (pollInFlight) {
+          return;
+        }
+
+        pollInFlight = true;
+        try {
+          const response = await fetch(`/api/state?ts=${Date.now()}`, {
+            cache: "no-store"
+          });
+          if (!response.ok) {
+            return;
+          }
+
+          const nextState = await response.json();
+          const stateChanged =
+            nextState.moves !== currentState.moves ||
+            nextState.score !== currentState.score ||
+            nextState.status !== currentState.status ||
+            nextState.last_event !== currentState.last_event;
+
+          if (stateChanged) {
+            updateState(nextState);
+          }
+        } finally {
+          pollInFlight = false;
+        }
+      }
+
+      refreshEventLog(currentState.event_log || []);
+      setInterval(syncState, 400);
+    </script>
+  </body>
+</html>

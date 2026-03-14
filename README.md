@@ -4,6 +4,14 @@ A Python Snake project built for multimodal model experiments, with a turn-based
 
 The game is strictly turn-based: time only advances when a move is submitted. You can play it in the browser with clickable arrow buttons, or drive it through an HTTP API that exposes the current game screen as a JPEG. A companion LM Studio client is included so a vision-capable LLM can watch the board and play continuously.
 
+## Demo GIF
+
+Drop a gameplay recording at `assets/qwen35-plays-snake-demo.gif` and replace this placeholder line with the Markdown below:
+
+```md
+![Qwen3.5 Plays Snake demo](assets/qwen35-plays-snake-demo.gif)
+```
+
 ## Features
 
 - Turn-based Snake with no automatic ticking
